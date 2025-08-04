@@ -293,7 +293,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       }
                       // 엘리베이티드 버튼으로 삭제 기능 구현 > isDeleteMode가 true일 때만 삭제 다이어 로그로 선택받고 이 과정이 비동기기므로 await로 처리하며 삭제 선택시 상세 보기 모드로 이동하여 저장된 데이터 삭제 후 삭제 완료 다이어 로그 표현
                     },
-                    leading: _toggleEditDeleteMode,
+                    leading: ,
                   );
                 },
               ),
@@ -302,12 +302,7 @@ class _HomeScreenState extends State<HomeScreen> {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceAround,
               children: [
-                ElevatedButton(
-                  onPressed: () {
-                    _enableToMode(ScheduleMode.edit);
-                  },
-                  child: Text("일정 수정하기"),
-                ),
+                ElevatedButton(onPressed: () {}, child: Text("일정 수정하기")),
                 ElevatedButton(
                   onPressed: () {
                     _enableToMode(ScheduleMode.delete);
@@ -342,63 +337,49 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  // 수정 모드와 삭제 모드 토글 함수
   void _toggleEditDeleteMode() {
+    //   현재 모드 확인
+    //   수정 모드 일때는 true, 삭제 모드 일때는 false로 반환
+    //   그 과정에서 해당 모드 활성화와 비활성화 상태를 변경함
+    print("===== _toggleEditDeleteMode called =====");
     setState(() {
-      if (currentMode == "edit") {
-        currentMode = "delete";
+      if (switchToEditMode) {
         switchToEditMode = false;
         switchToDeleteMode = true;
-      } else {
-        currentMode = "edit";
+        print("수정 모드가 비활성화되었습니다!");
+      } else if (switchToDeleteMode) {
         switchToEditMode = true;
         switchToDeleteMode = false;
+        print("삭제 모드가 비활성화되었습니다!");
+      } else {
+        switchToEditMode = true; // 기본적으로 수정 모드 활성화
+        print("수정 모드가 활성화되었습니다!");
       }
     });
-    _checkCurrentMode();
+    _checkCurrentMode(); // 현재 모드 확인 함수 호출
+    print("===== _toggleEditDeleteMode end =====");
   }
 
-  Widget _changeCurrentModeButton(int idx) {
+  Widget _changeCurrentModeButton() {
+    // 만약 수정모드 활성화시 엘리베이티드버튼에 수정모드를 표시후, 수정 모드를 활성화 하고 수정 화면으로 이동
+    print("===== _changeCurrentModeButton called =====");
     return ElevatedButton(
-      onPressed: () async {
+      onPressed: () {
+        // 수정 모드와 삭제 모드 토글 함수 호출
         _toggleEditDeleteMode();
-        if (currentMode == "edit") {
-          ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(SnackBar(content: Text("수정 모드로 전환되었습니다!")));
-          _enableToMode(ScheduleMode.edit);
-          print("mode : $currentMode");
-        } else if (currentMode == "delete") {
-          bool? isDelete = await showDialog<bool>(
-            context: context,
-            builder: (context) => AlertDialog(
-              title: Text("일정 삭제"),
-              content: Text("정말로 삭제하시겠습니까?"),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.of(context).pop(false),
-                  child: Text("취소"),
-                ),
-                TextButton(
-                  onPressed: () => Navigator.of(context).pop(true),
-                  child: Text("삭제"),
-                ),
-              ],
-            ),
-          );
-          if (isDelete == true) {
-            ScaffoldMessenger.of(
-              context,
-            ).showSnackBar(SnackBar(content: Text("삭제 모드로 진입!")));
-            print("mode : $currentMode");
-            _enableToMode(ScheduleMode.delete);
-          }
-        }
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text("현재 모드: $currentMode")));
-        _resetMode(); // 모드 리셋
       },
-      child: Text("현재 모드 : ${currentMode == "edit" ? "수정 모드" : "삭제 모드"}"),
+      child: Text(
+        switchToEditMode ? "수정 모드" : "삭제 모드",
+        style: TextStyle(color: Colors.white),
+      ),
+      style: ElevatedButton.styleFrom(
+        backgroundColor: switchToEditMode
+            ? Colors
+                  .blue // 수정 모드일 때 파란색
+            : Colors.red, // 삭제 모드일 때 빨간색
+        // shape: CircleBorder(), // 원형 버튼으로 설정
+      ),
     );
   }
 
@@ -531,25 +512,42 @@ class _HomeScreenState extends State<HomeScreen> {
         context,
       ).showSnackBar(SnackBar(content: Text("일정 삭제 버튼이 눌렸습니다!")));
       _checkCurrentData();
-      // 데이터 받아서 scheduleList에 추가 > 반영 필요
-      var result = await Navigator.pushNamed(
-        context,
-        '/schedule_content',
-        arguments: {
-          "mode": mode, // 상세 보기 모드임을 알리기 위한 인자
-          "index": idx, // 현재 인덱스 전달
-          "data": schedule, // 현재 일정 데이터 전달
-        },
+      // 다이어로그로 확인이나 취소를 선택받으며 데이터 삭제할지 여부를 결정함
+      // 확인이면 트루, 취소면 펄스
+      // 확인시 삭제된 데이터를 리스트에서 제거
+      // 취소시 아무 동작도 하지 않음
+      // 이 과정에서 스캐폴드메신저와 프린트로 디버깅 진행
+      // 다이어로그로 확인이나 취소를 선택받으며 데이터 삭제할지 여부를 결정함
+      bool? confirmDelete = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: Text("일정 삭제"),
+          content: Text("정말로 이 일정을 삭제하시겠습니까?"),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(false),
+              child: Text("취소"),
+            ),
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(true),
+              child: Text("확인"),
+            ),
+          ],
+        ),
       );
-      if (result == null || result is! Map<String, dynamic>) {
-        // result가 null이거나 Map<String, dynamic> 타입이 아닐 경우
+      if (confirmDelete == true) {
+        // 확인시 삭제된 데이터를 리스트에서 제거
+        scheduleList.removeAt(idx);
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(SnackBar(content: Text("일정 삭제에 실패했습니다!")));
-        print("일정 삭제에 실패했습니다. result: $result");
-      } else {
-        scheduleList.removeAt(idx); // 삭제된 데이터를 리스트에서 제거
+        ).showSnackBar(SnackBar(content: Text("일정이 삭제되었습니다.")));
         print("일정 삭제 성공! 현재 일정 리스트: $scheduleList");
+      } else {
+        // 취소시 아무 동작도 하지 않음
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text("일정 삭제가 취소되었습니다.")));
+        print("일정 삭제가 취소되었습니다.");
       }
     } else {
       ScaffoldMessenger.of(
